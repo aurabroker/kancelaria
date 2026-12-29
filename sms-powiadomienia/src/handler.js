@@ -1,0 +1,70 @@
+// Bez danych klienta: do bramki SMS trafia wyłącznie ten stały tekst.
+// Bez polskich znaków (jeden tani SMS) i bez adresu strony (SMSAPI, błąd 94).
+export const SMS_TEXT =
+  "Nowe zgloszenie z formularza na stronie kancelarii. Szczegoly w mailu.";
+
+const MAX_BODY = 4096;
+
+export const warsawDay = (date = new Date()) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(date);
+
+async function isHuman(token, env, fetchFn) {
+  const res = await fetchFn("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  return (await res.json()).success === true;
+}
+
+async function sendSms(env, fetchFn) {
+  const res = await fetchFn("https://api.smsapi.pl/sms.do", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.SMSAPI_TOKEN}` },
+    body: new URLSearchParams({
+      to: env.SMS_TO,
+      message: SMS_TEXT,
+      format: "json",
+      encoding: "utf-8",
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const data = await res.json();
+  // SMSAPI zgłasza błędy w treści odpowiedzi, także przy HTTP 200.
+  if (!res.ok || data.error) throw new Error(`SMSAPI ${res.status}, kod ${data.error}: ${data.message}`);
+}
+
+export async function handle(request, env, { fetchFn, take, log }) {
+  const origin = request.headers.get("Origin");
+  if (!env.ALLOWED_ORIGINS.split(",").includes(origin)) return new Response(null, { status: 403 });
+  const reply = (status) =>
+    new Response(null, { status, headers: { "Access-Control-Allow-Origin": origin, Vary: "Origin" } });
+
+  if (request.method !== "POST") return reply(405);
+  if (!env.TURNSTILE_SECRET || !env.SMSAPI_TOKEN || !env.SMS_TO) {
+    log({ event: "brak_konfiguracji" });
+    return reply(503);
+  }
+
+  // Najpierw deklarowany rozmiar, potem rzeczywisty.
+  const length = Number(request.headers.get("Content-Length") ?? NaN);
+  if (length > MAX_BODY) return reply(413);
+  const body = await request.text();
+  if (body.length > MAX_BODY) return reply(413);
+  const token = new URLSearchParams(body).get("token");
+  if (!token) return reply(400);
+
+  try {
+    if (!(await isHuman(token, env, fetchFn))) return reply(403);
+    if (!(await take(warsawDay(), Number(env.DAILY_LIMIT)))) {
+      log({ event: "limit_dzienny" });
+      return reply(429);
+    }
+    await sendSms(env, fetchFn);
+    log({ event: "sms_wyslany" });
+    return reply(204);
+  } catch (error) {
+    log({ event: "blad", message: error.message });
+    return reply(502);
+  }
+}

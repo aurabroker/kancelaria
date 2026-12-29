@@ -352,6 +352,7 @@
                             <label for="form_msg" class="block text-sm font-medium text-brand-muted mb-2">Opisz krótko swoją sprawę</label>
                             <textarea id="form_msg" name="message" rows="4" required class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-brand-accent focus:border-brand-accent outline-none transition-all resize-none"></textarea>
                         </div>
+                        <div id="smsTurnstile"></div>
                         <button type="submit" class="w-full bg-brand-dark text-white py-4 rounded-lg font-bold text-lg hover:bg-brand-accent transition-colors shadow-md hover:shadow-xl">
                             Wyślij wiadomość
                         </button>
@@ -548,6 +549,38 @@
     const contactForm = document.getElementById('contactForm');
     if (contactForm) {
         const submitBtn = contactForm.querySelector('button[type="submit"]');
+
+        // SMS do kancelarii po udanym zgłoszeniu (kod: sms-powiadomienia/).
+        // Wysyłamy tylko token anty-bot, bez danych klienta. Błąd SMS-a nie wpływa na formularz.
+        let turnstileId;
+        contactForm.addEventListener('focusin', () => {
+            window.onSmsTurnstileLoad = () => {
+                turnstileId = turnstile.render('#smsTurnstile', {
+                    sitekey: '0x4AAAAAAHHm5apkRsyDf25J',
+                    appearance: 'interaction-only',
+                    language: 'pl',
+                    'response-field': false
+                });
+            };
+            const script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onSmsTurnstileLoad';
+            script.async = true;
+            document.head.appendChild(script);
+        }, { once: true });
+
+        const notifyBySms = () => {
+            try {
+                const token = turnstileId !== undefined && turnstile.getResponse(turnstileId);
+                if (!token) return;
+                fetch('https://kancelaria-sms.aurabroker.workers.dev', {
+                    method: 'POST',
+                    body: new URLSearchParams({ token }),
+                    keepalive: true
+                }).catch(() => {});
+                turnstile.reset(turnstileId);
+            } catch { /* powiadomienie jest dodatkiem do maila */ }
+        };
+
         contactForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(contactForm);
@@ -562,6 +595,7 @@
                 });
                 const data = await response.json();
                 if (response.ok) {
+                    notifyBySms();
                     alert("Dziękujemy! Wiadomość została wysłana.");
                     contactForm.reset();
                 } else {
