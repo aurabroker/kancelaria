@@ -35,7 +35,28 @@ async function sendSms(env, fetchFn) {
   if (!res.ok || data.error) throw new Error(`SMSAPI ${res.status}, kod ${data.error}: ${data.message}`);
 }
 
-export async function handle(request, env, { fetchFn, take, log }) {
+// Wysyła powiadomienie w ramach limitu. Nigdy nie rzuca: SMS jest dodatkiem do maila.
+export async function notify(env, { fetchFn, take, log }) {
+  let event, message;
+  try {
+    if (!env.SMSAPI_TOKEN || !env.SMS_TO) event = "brak_konfiguracji";
+    else if (!(await take(warsawDay(), Number(env.DAILY_LIMIT)))) event = "limit_dzienny";
+    else {
+      await sendSms(env, fetchFn);
+      event = "sms_wyslany";
+    }
+  } catch (error) {
+    event = "blad";
+    message = error.message;
+  }
+  log({ event, message });
+  return event;
+}
+
+const STATUS = { sms_wyslany: 204, limit_dzienny: 429, brak_konfiguracji: 503, blad: 502 };
+
+export async function handle(request, env, deps) {
+  const { fetchFn, log } = deps;
   const origin = request.headers.get("Origin");
   if (!env.ALLOWED_ORIGINS.split(",").includes(origin)) return new Response(null, { status: 403 });
   const reply = (status) =>
@@ -57,15 +78,9 @@ export async function handle(request, env, { fetchFn, take, log }) {
 
   try {
     if (!(await isHuman(token, env, fetchFn))) return reply(403);
-    if (!(await take(warsawDay(), Number(env.DAILY_LIMIT)))) {
-      log({ event: "limit_dzienny" });
-      return reply(429);
-    }
-    await sendSms(env, fetchFn);
-    log({ event: "sms_wyslany" });
-    return reply(204);
   } catch (error) {
     log({ event: "blad", message: error.message });
     return reply(502);
   }
+  return reply(STATUS[await notify(env, deps)]);
 }

@@ -1,5 +1,5 @@
-import { DurableObject } from "cloudflare:workers";
-import { handle } from "./handler.js";
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
+import { handle, notify } from "./handler.js";
 
 // Licznik SMS-ów z bieżącego dnia. Jeden obiekt, więc limit jest dokładny.
 export class DailyLimit extends DurableObject {
@@ -12,12 +12,20 @@ export class DailyLimit extends DurableObject {
   }
 }
 
+const deps = (env) => ({
+  fetchFn: (url, init) => fetch(url, init),
+  take: (day, max) => env.LIMIT.getByName("sms").take(day, max),
+  log: (entry) => console.log(JSON.stringify(entry)),
+});
+
+// Wejście wewnętrzne dla Workerów z tego konta (service binding), niedostępne z internetu.
+// Korzysta z niego kancelaria-worker, czyli strony rozwodowe.
+export class Sms extends WorkerEntrypoint {
+  notify() {
+    return notify(this.env, deps(this.env));
+  }
+}
+
 export default {
-  fetch(request, env) {
-    return handle(request, env, {
-      fetchFn: (url, init) => fetch(url, init),
-      take: (day, max) => env.LIMIT.getByName("sms").take(day, max),
-      log: (entry) => console.log(JSON.stringify(entry)),
-    });
-  },
+  fetch: (request, env) => handle(request, env, deps(env)),
 };

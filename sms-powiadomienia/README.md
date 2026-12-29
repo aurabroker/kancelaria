@@ -3,6 +3,9 @@
 Po udanym wysłaniu formularza z `index.html` (Web3Forms → mail) strona wywołuje
 Worker `kancelaria-sms`, a ten wysyła SMS przez SMSAPI. Mail nie zależy od SMS-a.
 
+Strony rozwodowe (repozytorium `kancelaria-worker`) wołają ten sam Worker wewnętrznie:
+service binding `SMS` → klasa `Sms` → `notify()`. Limit dobowy jest wspólny.
+
 ## Decyzje
 
 - **Bez danych klienta** w SMS-ie: stały tekst, a strona przekazuje Workerowi tylko token Turnstile

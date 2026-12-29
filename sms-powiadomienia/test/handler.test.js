@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handle, SMS_TEXT, warsawDay } from "../src/handler.js";
+import { handle, notify, SMS_TEXT, warsawDay } from "../src/handler.js";
 
 const ORIGIN = "https://idzik.org.pl";
 
@@ -97,4 +97,23 @@ test("bez skonfigurowanych sekretów zwraca 503 i nic nie wysyła", async () => 
 
 test("dzień liczony jest według czasu warszawskiego", () => {
   assert.equal(warsawDay(new Date("2026-07-01T22:30:00Z")), "2026-07-02");
+});
+
+test("notify (dla innych Workerów) wysyła SMS z tym samym limitem", async () => {
+  const s = setup();
+  assert.equal(await notify(s.env, s.deps), "sms_wyslany");
+  assert.equal(smsCalls(s).length, 1);
+  assert.equal(s.limits.length, 1);
+
+  const pelny = setup({ allowed: false });
+  assert.equal(await notify(pelny.env, pelny.deps), "limit_dzienny");
+  assert.equal(smsCalls(pelny).length, 0);
+});
+
+test("notify zgłasza awarię wynikiem, a nie wyjątkiem", async () => {
+  const s = setup({ sms: { error: 14, message: "zły nadawca" } });
+  assert.equal(await notify(s.env, s.deps), "blad");
+  const bez = setup({ env: { SMS_TO: undefined } });
+  assert.equal(await notify(bez.env, bez.deps), "brak_konfiguracji");
+  assert.equal(bez.calls.length, 0);
 });
