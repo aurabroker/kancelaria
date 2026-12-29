@@ -3,11 +3,10 @@
   "account_id": "1f52c869d091ebf55a2d1789dad4842d",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "vars": {
-    "ALLOWED_ORIGINS": "https://idzik.org.pl,https://www.idzik.org.pl",
     "DAILY_LIMIT": "20",
     "SMS_FROM": "AuraExpert"
   },

@@ -1,5 +1,5 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { handle, notify } from "./handler.js";
+import { notify } from "./notify.js";
 
 // Licznik SMS-ów z bieżącego dnia. Jeden obiekt, więc limit jest dokładny.
 export class DailyLimit extends DurableObject {
@@ -27,5 +27,6 @@ export class Sms extends WorkerEntrypoint {
 }
 
 export default {
-  fetch: (request, env) => handle(request, env, deps(env)),
+  // Brak publicznego adresu: jedyne wejście to klasa Sms.
+  fetch: () => new Response(null, { status: 404 }),
 };

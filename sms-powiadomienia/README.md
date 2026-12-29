@@ -1,25 +1,21 @@
-# SMS po przyjściu formularza
+# SMS po zgłoszeniu z formularza stron rozwodowych
 
-Po udanym wysłaniu formularza z `index.html` (Web3Forms → mail) strona wywołuje
-Worker `kancelaria-sms`, a ten wysyła SMS przez SMSAPI. Mail nie zależy od SMS-a.
-
-Strony rozwodowe (repozytorium `kancelaria-worker`) wołają ten sam Worker wewnętrznie:
-service binding `SMS` → klasa `Sms` → `notify()`. Limit dobowy jest wspólny.
+Worker `kancelaria-sms` wysyła SMS przez SMSAPI. Woła go `kancelaria-worker` (osobne
+repozytorium; rozwod.waw.pl i strony dzielnicowe) po przyjęciu zgłoszenia: service binding
+`SMS` → klasa `Sms` → `notify()`. Z internetu nie jest dostępny. Formularz idzik.org.pl z niego
+nie korzysta.
 
 ## Decyzje
 
-- **Bez danych klienta** w SMS-ie: stały tekst, a strona przekazuje Workerowi tylko token Turnstile
-  (tajemnica adwokacka, RODO).
-- **Osobny Worker**, bo klucz bramki nie może być w publicznym kodzie strony. Webhook Web3Forms
-  wymaga płatnego planu i także potrzebowałby pośrednika.
+- **Bez danych klienta:** do bramki trafia tylko stały tekst (tajemnica adwokacka, RODO).
 - **Bez adresu strony w treści**, bo SMSAPI może blokować wiadomości z linkiem (błąd 94).
-- **Ochrona:** Turnstile, dozwolone tylko strony z `ALLOWED_ORIGINS`, limit `DAILY_LIMIT` (20) na dobę
-  czasu warszawskiego. Nieudana wysyłka też zużywa limit.
+- **Limit** `DAILY_LIMIT` (20) na dobę czasu warszawskiego, wspólny dla wszystkich stron.
+  Nieudana wysyłka też go zużywa.
 
 ## Nadawca
 
-`SMS_FROM` w `wrangler.jsonc`. Tymczasowo „AuraExpert”; po zatwierdzeniu pola „Kancelaria” w SMSAPI
-zmienić wartość i uruchomić `npm run deploy`.
+`SMS_FROM` w `wrangler.jsonc`. Tymczasowo „AuraExpert”; po zatwierdzeniu pola „Kancelaria”
+w SMSAPI zmienić wartość i uruchomić `npm run deploy`.
 
 ## Sekrety (Cloudflare → Workers → kancelaria-sms → Settings → Variables and Secrets)
 
@@ -27,10 +23,8 @@ zmienić wartość i uruchomić `npm run deploy`.
 |---|---|
 | `SMSAPI_TOKEN` | token API z panelu SMSAPI |
 | `SMS_TO` | numer odbiorcy, np. `48XXXXXXXXX` |
-| `TURNSTILE_SECRET` | klucz widżetu „idzik.org.pl formularz kontaktowy” |
 
-Wszystkie trzy dodawaj jako typ **Secret**: zmienne typu Text znikają przy `npm run deploy`.
-Brak któregokolwiek = odpowiedź 503 i żaden SMS nie wychodzi.
+Dodawaj jako typ **Secret**: zmienne typu Text znikają przy `npm run deploy`.
 
 ## Praca z kodem
 
