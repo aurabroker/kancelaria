@@ -23,6 +23,7 @@ function setup({ human = true, allowed = true, sms = { count: 1, list: [] }, env
       TURNSTILE_SECRET: "ts",
       SMSAPI_TOKEN: "tok",
       SMS_TO: "48000000000",
+      SMS_FROM: "AuraExpert",
       ...env,
     },
   };
@@ -44,7 +45,7 @@ test("wysyła SMS o stałej treści na numer z sekretu", async () => {
   assert.equal(c.url, "https://api.smsapi.pl/sms.do");
   assert.equal(c.init.headers.Authorization, "Bearer tok");
   assert.deepEqual(Object.fromEntries(c.init.body), {
-    to: "48000000000", message: SMS_TEXT, format: "json", encoding: "utf-8",
+    from: "AuraExpert", to: "48000000000", message: SMS_TEXT, format: "json", encoding: "utf-8",
   });
 });
 

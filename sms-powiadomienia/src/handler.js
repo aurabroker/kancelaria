@@ -22,6 +22,7 @@ async function sendSms(env, fetchFn) {
     method: "POST",
     headers: { Authorization: `Bearer ${env.SMSAPI_TOKEN}` },
     body: new URLSearchParams({
+      from: env.SMS_FROM,
       to: env.SMS_TO,
       message: SMS_TEXT,
       format: "json",

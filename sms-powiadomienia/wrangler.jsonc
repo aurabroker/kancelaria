@@ -8,7 +8,8 @@
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "vars": {
     "ALLOWED_ORIGINS": "https://idzik.org.pl,https://www.idzik.org.pl",
-    "DAILY_LIMIT": "20"
+    "DAILY_LIMIT": "20",
+    "SMS_FROM": "AuraExpert"
   },
   "durable_objects": {
     "bindings": [{ "name": "LIMIT", "class_name": "DailyLimit" }]
